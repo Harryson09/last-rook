@@ -71,6 +71,7 @@ button:disabled{cursor:default}
 #ups{display:flex;flex-direction:column;gap:4px;flex:1;min-height:0}
 .pr{--pc:#41e8ff;flex:1;min-height:0;max-height:74px;border-radius:10px;padding:3px 7px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:1px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--pc);transition:transform .12s,background .2s}
 .pr.p1{--pc:#ff4fd8}.pr.p2{--pc:#ffb03a}
+#ups.na .pr{animation:none!important}#ups.na .pr.apex:not(:disabled){animation:apexGlow 1.6s ease-in-out infinite alternate!important}
 .pr .pt{display:flex;justify-content:space-between;gap:4px;font:800 14px/1.05 'Barlow Condensed',sans-serif}
 .pr .pt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pr .pt i{font-style:normal;color:var(--gold);flex:none}
@@ -2041,23 +2042,25 @@ function statLine(t){const s=stat(t),D=TW[t.k];
  if(s.income!=null)return`$${s.income} per wave`+(s.heal?` · +${s.heal} survivor`:'')+(s.bounty?` · +${Math.round(s.bounty*100)}% kill cash`:'');
  const dps=s.dps?Math.round(s.dps)+' dps':Math.round(s.dmg)+' dmg'+(s.pellets?' ×'+s.pellets:'')+(s.drones>1?' ×'+s.drones:'');
  return dps+(s.burst>1?' ×'+s.burst:'')+(s.bounce&&t.k=='saw'?` · ${s.bounce} bounces`:'')+` · rng ${s.range>15?'∞':s.range.toFixed(1)}${t.hill?'▲':''} · ${t.kills} kills`}
+function setUps(t,h){const u=$('#ups');if(u._h===h&&u._t===t)return;u.classList.toggle('na',u._t===t);u._t=t;u._h=h;u.innerHTML=h}
+function panelIcon(t){const c=$('#pIcon'),k=t.k+t.up.join('')+(t.apex?'a':'')+(t.hlv||'');if(c._t===t&&c._k===k)return;c._t=t;c._k=k;iconCanvas(c,t,38)}
 function syncPanel(){const t=G.selTower;if(!t){$('#panel').hidden=true;build.hidden=false;return}
  $('#panel').hidden=false;build.hidden=true;const D=TW[t.k];
  if(D.hero){const H=HEROES[t.k],L=t.hlv||1,x0=XPL[L-1],x1=XPL[L],pct=x1?(t.xp-x0)/(x1-x0):1;$('#panel').style.setProperty('--hc',H.col);
-  $('#pName').textContent=H.name+' · Level '+L;$('#pStat').textContent=statLine(t);iconCanvas($('#pIcon'),t,38);
-  $('#ups').innerHTML=`<div class="hxp"><span style="width:${(pct*100).toFixed(1)}%"></span><em>${x1?'XP '+Math.floor(t.xp-x0)+' / '+(x1-x0)+' · next level':'Max level'}</em></div>`+
+  $('#pName').textContent=H.name+' · Level '+L;$('#pStat').textContent=statLine(t);panelIcon(t);
+  setUps(t,`<div class="hxp"><span style="width:${(pct*100).toFixed(1)}%"></span><em>${x1?'XP '+Math.floor(t.xp-x0)+' / '+(x1-x0)+' · next level':'Max level'}</em></div>`+
    H.ab.map((A,i)=>{const lk=L<A.lv,cd=t.hab?t.hab[i]:0;return`<button class="pr habx${lk?' locked':' ok'}" data-h="${i}" ${lk||cd>0?'disabled':''}><span class="pt"><b>${A.n}</b><i>${lk?'Level '+A.lv:cd>0?Math.ceil(cd)+'s':'Use'}</i></span><small>${A.d}</small></button>`}).join('')+
-   `<div class="hperk">${H.perks.map(([lv,x])=>`<span class="${L>=lv?'on':''}">Lv ${lv} · ${x}</span>`).join('')}</div>`;
+   `<div class="hperk">${H.perks.map(([lv,x])=>`<span class="${L>=lv?'on':''}">Lv ${lv} · ${x}</span>`).join('')}</div>`);
   $('#bTgt').textContent='Aim: '+TARGETS[t.mode];$('#bTgt').disabled=false;$('#bSell').textContent='Sell $'+Math.floor(t.spent*.7);return}
  $('#pName').textContent=(t.apex?'Apex ':'')+(t.mx>=3?D.p[t.pi].t[t.mx-1].n:D.name)+(t.temp!=null?' · '+Math.ceil(t.temp)+'s':'');
  $('#pStat').textContent=statLine(t);
- iconCanvas($('#pIcon'),t,38);
- $('#ups').innerHTML=D.p.map((P,i)=>{const st=upState(t,i),cur=t.up[i],nx=P.t[cur],c=nx?ucost(nx.cost,t.k,t):0;
+ panelIcon(t);
+ setUps(t,D.p.map((P,i)=>{const st=upState(t,i),cur=t.up[i],nx=P.t[cur],c=nx?ucost(nx.cost,t.k,t):0;
   if(st=='max'&&t.temp==null){if(t.apex)return`<button class="pr apex max" disabled><span class="pt"><b>Apex ${P.t[4].n}</b><i>MAX</i></span><small>All three paths fused into one</small></button>`;const ac=apexCost(t);return`<button class="pr apex${G.gold<ac?' poor':''}" data-apex="1" ${G.gold<ac?'disabled':''}><span class="pt"><b>Apex upgrade</b><i>$${ac}</i></span><small>Fuse all 3 paths, ×2.5 damage, sees Stalkers</small></button>`}
   const pips=[0,1,2,3,4].map(j=>`<s class="${j<cur?'on':''}"></s>`).join('');
   const label=st=='max'?'<b>Maxed out</b>':st=='locked'?'<b>Locked</b>':st=='cap'?'<b>Path capped</b>':`<b>${nx.n}</b><i>$${c}</i>`;
   const sub=st=='ok'?nx.d:st=='locked'?'Two other paths are in use':st=='cap'?'Only one path can go past tier 2':P.t[4].d;
-  return`<button class="pr p${i} ${st}${st=='ok'&&G.gold<c?' poor':''}" data-u="${i}" ${st!='ok'||G.gold<c?'disabled':''}><span class="pt">${label}</span><small>${sub}</small><span class="pp"><em>${P.n}</em>${pips}</span></button>`}).join('');
+  return`<button class="pr p${i} ${st}${st=='ok'&&G.gold<c?' poor':''}" data-u="${i}" ${st!='ok'||G.gold<c?'disabled':''}><span class="pt">${label}</span><small>${sub}</small><span class="pp"><em>${P.n}</em>${pips}</span></button>`}).join(''));
  $('#bTgt').textContent=D.noAim?'—':'Aim: '+TARGETS[t.mode];$('#bTgt').disabled=!!D.noAim;
  $('#bSell').textContent='Sell $'+Math.floor(t.spent*.7);
 }
